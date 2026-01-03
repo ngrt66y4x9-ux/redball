@@ -3,50 +3,58 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Red Ball Clone</title>
+    <title>Red Ball Mobile</title>
     <style>
         body { margin: 0; overflow: hidden; background: #87CEEB; font-family: sans-serif; touch-action: none; }
         canvas { display: block; }
-        #ui { position: absolute; top: 10px; left: 10px; color: white; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); pointer-events: none; }
+        /* Стили для кнопок управления на экране */
+        .controls { position: absolute; bottom: 30px; width: 100%; display: flex; justify-content: space-between; padding: 0 30px; box-sizing: border-box; pointer-events: none; }
+        .btn { width: 70px; height: 70px; background: rgba(255,255,255,0.3); border-radius: 50%; pointer-events: auto; display: flex; justify-content: center; align-items: center; font-size: 30px; color: white; border: 2px solid rgba(255,255,255,0.5); -webkit-user-select: none; }
+        .left-group { display: flex; gap: 20px; }
     </style>
 </head>
 <body>
-    <div id="ui">
-        <h2 style="margin:0">Red Ball Clone</h2>
-        <p>Стрелки или WASD для движения</p>
-    </div>
     <canvas id="gameCanvas"></canvas>
+    
+    <div class="controls">
+        <div class="left-group">
+            <div class="btn" id="btnLeft">←</div>
+            <div class="btn" id="btnRight">→</div>
+        </div>
+        <div class="btn" id="btnJump">↑</div>
+    </div>
 
 <script>
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-
 let width, height;
 const gravity = 0.6;
 const friction = 0.8;
-const keys = {};
+const input = { left: false, right: false, jump: false };
 
 const player = {
     x: 100, y: 300, radius: 25,
     velX: 0, velY: 0,
-    speed: 0.8, maxSpeed: 7, jumpStrength: -15,
+    speed: 0.8, jumpStrength: -15,
     grounded: false, rotation: 0
 };
 
 const platforms = [
-    { x: 0, y: 500, w: 800, h: 300 },
-    { x: 900, y: 400, w: 300, h: 100 },
-    { x: 1300, y: 300, w: 300, h: 100 },
-    { x: 1700, y: 450, w: 1500, h: 400 }
+    { x: 0, y: 500, w: 1000, h: 500 },
+    { x: 1100, y: 400, w: 400, h: 100 },
+    { x: 1600, y: 300, w: 400, h: 100 },
+    { x: 2100, y: 450, w: 2000, h: 500 }
 ];
 
-function init() {
-    resize();
-    window.addEventListener('keydown', e => keys[e.code] = true);
-    window.addEventListener('keyup', e => keys[e.code] = false);
-    window.addEventListener('resize', resize);
-    requestAnimationFrame(gameLoop);
-}
+// Сенсорное управление
+const setupBtn = (id, key) => {
+    const el = document.getElementById(id);
+    el.addEventListener('touchstart', (e) => { e.preventDefault(); input[key] = true; });
+    el.addEventListener('touchend', (e) => { e.preventDefault(); input[key] = false; });
+};
+setupBtn('btnLeft', 'left');
+setupBtn('btnRight', 'right');
+setupBtn('btnJump', 'jump');
 
 function resize() {
     width = window.innerWidth;
@@ -59,39 +67,19 @@ function drawBall(x, y, radius, rotation) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rotation);
-
-    // Тело шара (Градиент как в оригинале)
     const grd = ctx.createRadialGradient(-radius/3, -radius/3, radius/10, 0, 0, radius);
-    grd.addColorStop(0, '#ff5e5e');
-    grd.addColorStop(1, '#cc0000');
-    
-    ctx.beginPath();
-    ctx.arc(0, 0, radius, 0, Math.PI * 2);
-    ctx.fillStyle = grd;
-    ctx.fill();
-
-    // Блик (Векторный стиль)
-    ctx.beginPath();
-    ctx.ellipse(-radius/2.5, -radius/2.5, radius/3, radius/5, Math.PI/4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
-    ctx.fill();
-
-    // Лицо
-    ctx.fillStyle = '#333';
-    ctx.beginPath(); ctx.arc(-8, -5, 3, 0, Math.PI * 2); ctx.fill(); // Глаз л
-    ctx.beginPath(); ctx.arc(8, -5, 3, 0, Math.PI * 2); ctx.fill();  // Глаз п
-    ctx.beginPath(); ctx.arc(0, 2, 8, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke(); // Улыбка
-
+    grd.addColorStop(0, '#ff5e5e'); grd.addColorStop(1, '#cc0000');
+    ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fillStyle = grd; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-radius/3, -radius/3, radius/3, radius/6, Math.PI/4, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.fill();
     ctx.restore();
 }
 
 function update() {
-    if (keys['ArrowLeft'] || keys['KeyA']) player.velX -= player.speed;
-    if (keys['ArrowRight'] || keys['KeyD']) player.velX += player.speed;
-    if ((keys['ArrowUp'] || keys['KeyW'] || keys['Space']) && player.grounded) {
-        player.velY = player.jumpStrength;
-        player.grounded = false;
-    }
+    if (input.left) player.velX -= player.speed;
+    if (input.right) player.velX += player.speed;
+    if (input.jump && player.grounded) { player.velY = player.jumpStrength; player.grounded = false; }
 
     player.velX *= friction;
     player.velY += gravity;
@@ -103,45 +91,30 @@ function update() {
     platforms.forEach(p => {
         if (player.x + player.radius > p.x && player.x - player.radius < p.x + p.w &&
             player.y + player.radius > p.y && player.y - player.radius < p.y + p.h) {
-            if (player.velY > 0 && player.y < p.y + 20) {
+            if (player.velY > 0 && player.y < p.y + 25) {
                 player.y = p.y - player.radius;
-                player.velY = 0;
-                player.grounded = true;
+                player.velY = 0; player.grounded = true;
             }
         }
     });
-
     if (player.y > height + 500) { player.x = 100; player.y = 300; player.velX = 0; }
 }
 
 function draw() {
     const camX = player.x - width / 2;
-    ctx.clearRect(0, 0, width, height);
-
-    // Небо
-    const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, '#a5f3fc'); sky.addColorStop(1, '#f0f9ff');
-    ctx.fillStyle = sky;
+    ctx.fillStyle = '#87CEEB';
     ctx.fillRect(0, 0, width, height);
-
-    // Платформы
     platforms.forEach(p => {
         ctx.fillStyle = '#4CAF50';
         ctx.fillRect(p.x - camX, p.y, p.w, p.h);
-        ctx.fillStyle = '#2E7D32';
-        ctx.fillRect(p.x - camX, p.y, p.w, 10); // Трава сверху
     });
-
     drawBall(player.x - camX, player.y, player.radius, player.rotation);
 }
 
-function gameLoop() {
-    update();
-    draw();
-    requestAnimationFrame(gameLoop);
-}
-
-init();
+function gameLoop() { update(); draw(); requestAnimationFrame(gameLoop); }
+window.addEventListener('resize', resize);
+resize();
+gameLoop();
 </script>
 </body>
 </html>
